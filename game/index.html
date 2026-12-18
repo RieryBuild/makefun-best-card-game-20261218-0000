@@ -1,0 +1,63 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lantern Ledger</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:radial-gradient(circle at 50% 20%,#355e4b,#12261d 70%);color:#fff7df;min-height:100vh;overflow:hidden}
+#app{max-width:1180px;margin:auto;padding:22px}header{display:flex;justify-content:space-between;align-items:center}
+h1{margin:0;font-size:44px;letter-spacing:2px;color:#ffd977;text-shadow:0 3px 0 #6b3d12}.sub{opacity:.9}
+.score{display:flex;gap:14px}.pill{background:#0008;border:1px solid #ffd97788;border-radius:999px;padding:10px 18px;font-size:20px}
+#table{margin-top:18px;background:radial-gradient(ellipse at center,#2f7a55,#17452f 72%);border:14px solid #6b3d12;border-radius:50%/42%;min-height:560px;position:relative;box-shadow:inset 0 0 80px #0009,0 20px 50px #0008;padding:28px 70px}
+.label{text-align:center;font-size:20px;letter-spacing:2px;text-transform:uppercase;color:#ffe9a8}
+.hand{display:flex;justify-content:center;gap:14px;margin:14px 0;min-height:150px}
+.card{width:104px;height:148px;background:linear-gradient(160deg,#fffdf4,#f3dfae);color:#222;border-radius:14px;border:3px solid #c9a44c;box-shadow:0 10px 20px #0008;position:relative;padding:10px;transition:.18s}
+.card .rank{font-size:34px;font-weight:bold}.card .suit{font-size:42px;text-align:center;margin-top:12px}.card .cost{position:absolute;right:8px;bottom:8px;background:#7a2d1d;color:white;border-radius:999px;padding:3px 9px;font-size:15px}
+.red{color:#b4232a}.black{color:#1d2b3a}.gold{color:#b7791f}
+button.card{cursor:pointer;font-family:inherit;text-align:left}button.card:hover{transform:translateY(-14px) rotate(-1deg);border-color:#fff}
+.back{background:repeating-linear-gradient(45deg,#7a2d1d 0 10px,#a33b24 10px 20px);color:#ffd977;display:grid;place-items:center;font-size:44px}
+#center{display:flex;justify-content:center;align-items:center;gap:44px;min-height:170px}
+.slot{width:104px;height:148px;border:2px dashed #ffffff66;border-radius:14px;display:grid;place-items:center;color:#fff9}
+#msg{text-align:center;font-size:26px;min-height:36px;color:#fff}
+#controls{text-align:center;margin-top:8px}button.action{background:#ffd977;color:#442604;border:0;border-radius:999px;padding:13px 28px;font-size:20px;font-weight:bold;cursor:pointer;box-shadow:0 6px 0 #9a6a1c}
+.overlay{position:fixed;inset:0;background:#07150fd9;display:grid;place-items:center;z-index:5}.panel{text-align:center;background:#fff7df;color:#2b1c08;padding:44px 64px;border-radius:28px;border:6px solid #c9a44c;max-width:680px;box-shadow:0 30px 80px #000}
+.panel h2{font-size:58px;margin:0;color:#7a2d1d}.panel p{font-size:21px;line-height:1.5}
+.hidden{display:none!important}.trump{font-size:22px}
+</style></head><body><div id="app">
+<header><div><h1>🏮 Lantern Ledger</h1><div class="sub">Win tricks. Spend lanterns wisely. First to 30 points takes the night market.</div></div>
+<div class="score"><div class="pill">You <b id="ps">0</b></div><div class="pill">Rival <b id="as">0</b></div><div class="pill trump" id="trump"></div></div></header>
+<div id="table">
+<div class="label">Rival hand</div><div class="hand" id="aiHand"></div>
+<div id="center"><div><div class="label">Rival played</div><div class="slot" id="aiSlot">?</div></div><div id="msg">Choose a card</div><div><div class="label">You played</div><div class="slot" id="pSlot">?</div></div></div>
+<div class="label">Your hand · keys 1-5</div><div class="hand" id="pHand"></div>
+<div id="controls"><button class="action" id="restart">Restart match</button></div>
+</div></div>
+<div class="overlay" id="title"><div class="panel"><h2>🏮 Lantern Ledger</h2><p>A five-trick card duel under festival lights. Follow suit if you can. Lanterns are trump. Every trick is worth its lantern cost, so winning cheaply is an art.</p><p><b>First to 30 points wins.</b></p><button class="action" id="start">Start playing</button></div></div>
+<div class="overlay hidden" id="end"><div class="panel"><h2 id="endTitle"></h2><p id="endText"></p><button class="action" id="again">Play again</button></div></div>
+<script>
+const suits=[{n:'Lantern',s:'🏮',c:'gold'},{n:'Hearts',s:'♥',c:'red'},{n:'Spades',s:'♠',c:'black'},{n:'Diamonds',s:'♦',c:'red'}];
+const ranks=['7','8','9','10','J','Q','K','A'];let deck,pHand,aHand,ps=0,as=0,lead='p',busy=false;
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function newRound(){deck=shuffle(suits.flatMap((su,si)=>ranks.map((r,ri)=>({su,si,r,v:ri+7,cost:1+((ri+si)%3)}))));pHand=deck.splice(0,5);aHand=deck.splice(0,5);$('pSlot').textContent='?';$('aiSlot').textContent='?';$('msg').textContent=lead==='p'?'Your lead: choose a card':'Rival leads…';render();if(lead==='a')setTimeout(aiLead,650)}
+function cardHTML(c){return `<div class="rank">${c.r}</div><div class="suit ${c.su.c}">${c.su.s}</div><div style="text-align:center">${c.su.n}</div><div class="cost">✦ ${c.cost}</div>`}
+function render(){$('ps').textContent=ps;$('as').textContent=as;$('trump').textContent='Trump 🏮 Lantern';
+$('aiHand').innerHTML=aHand.map(()=>'<div class="card back">🏮</div>').join('');
+$('pHand').innerHTML=pHand.map((c,i)=>`<button class="card ${c.su.c}" data-i="${i}" aria-label="${c.r} of ${c.su.n}">${cardHTML(c)}</button>`).join('');
+document.querySelectorAll('#pHand .card').forEach(b=>b.onclick=()=>play(+b.dataset.i))}
+function strength(c,led){return c.v+(c.si===0?100:c.si===led.si?50:0)}
+function show(slot,c){$(slot).innerHTML=`<div class="card ${c.su.c}">${cardHTML(c)}</div>`}
+function finishTrick(p,a){const pWin=strength(p,a)>strength(a,p);const pts=p.cost+a.cost;if(pWin){ps+=pts;lead='p';$('msg').textContent=`You win the trick +${pts} ✦`}else{as+=pts;lead='a';$('msg').textContent=`Rival wins the trick +${pts} ✦`}render();
+setTimeout(()=>{if(ps>=30||as>=30)return end();if(!pHand.length)return newRound();$('pSlot').textContent='?';$('aiSlot').textContent='?';busy=false;$('msg').textContent=lead==='p'?'Your lead: choose a card':'Rival leads…';if(lead==='a')setTimeout(aiLead,650)},1150)}
+function aiChoice(led){let legal=aHand.filter(c=>c.si===led.si);let pool=legal.length?legal:aHand;
+let winning=pool.filter(c=>strength(c,led)>strength(led,led)).sort((x,y)=>x.v-y.v);
+return winning[0]||pool.sort((x,y)=>x.v-y.v)[0]}
+let aiLed=null;
+function aiLead(){if(busy||!aHand.length)return;busy=true;aiLed=aHand.slice().sort((x,y)=>y.v-x.v)[0];aHand.splice(aHand.indexOf(aiLed),1);show('aiSlot',aiLed);$('msg').textContent='Follow suit if you can';busy=false;render();show('aiSlot',aiLed)}
+function play(i){if(busy||!pHand[i])return;const p=pHand[i];
+if(aiLed&&pHand.some(c=>c.si===aiLed.si)&&p.si!==aiLed.si){$('msg').textContent='You must follow suit!';return}
+busy=true;pHand.splice(i,1);show('pSlot',p);render();show('pSlot',p);
+if(aiLed){const a=aiLed;aiLed=null;setTimeout(()=>finishTrick(p,a),450)}
+else setTimeout(()=>{const a=aiChoice(p);aHand.splice(aHand.indexOf(a),1);show('aiSlot',a);render();show('pSlot',p);show('aiSlot',a);setTimeout(()=>finishTrick(p,a),650)},550)}
+function end(){const win=ps>as;$('endTitle').textContent=win?'🏆 You win!':'🌙 Rival wins';$('endText').textContent=`Final score ${ps} to ${as}. ${win?'The ledger balances in your favour and every lantern is lit.':'The rival closes the ledger tonight. Shuffle up and take the rematch.'}`;$('end').classList.remove('hidden')}
+function reset(){ps=0;as=0;lead='p';busy=false;aiLed=null;$('end').classList.add('hidden');$('title').classList.add('hidden');newRound()}
+$('start').onclick=reset;$('again').onclick=reset;$('restart').onclick=reset;
+addEventListener('keydown',e=>{const i=+e.key-1;if(i>=0&&i<5)play(i)});
+newRound();
+</script></body></html>
